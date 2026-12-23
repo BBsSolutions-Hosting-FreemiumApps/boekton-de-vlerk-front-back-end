@@ -1,50 +1,54 @@
-# STATUS — boekingenTON-v2
+# STATUS — boekingenTON-v2 / De Vlerk
 
 Overdrachtspunt tussen sessies. Werk dit bestand bij na elke ronde.
 
-## Stand van zaken (22 december 2026)
+## Stand van zaken (23 december 2026)
 
-- Nieuwe repo, nagemaakt van `boekingenTON` na audit van 22 december 2026.
-  Audit-oordeel origineel: 7,5/10 als demo, 3/10 als live boekingssysteem.
-- Eén `index.html` (HTML/CSS/JS), geen buildstap, geen backend.
-  Boekingen staan alleen in `localStorage` (`devlerk_bookings_v5`),
-  met 3 demo-boekingen als startdata.
-- Fase 1 na feedback van Ton (22 dec 2026): één product (rij- en vaartocht
-  1 uur Nijmegen, vast € 125 per rit, max. 4 passagiers), maatwerk-blok voor
-  andere plaats/langer, volwassenen + kinderen met verplichte leeftijden,
-  klantview ("Mijn boeking", alleen eigen boeking via nummer + e-mail) en
-  adminview gescheiden, annuleren in beheer met verplichte reden,
-  afgesproken prijs per boeking in beheer. Preview live op
-  https://boekingen-ton-v2.pages.dev (Cloudflare Pages, noindex).
-  Eerdere auditfixes (unieke nummers, data-sanering, toegankelijkheid)
-  zijn behouden.
-- Kalender-ronde (22 dec 2026, aanwijzing Ben): boekbaar do t/m zo
-  (dagen zelf ingevuld, Ton bevestigt nog), 12:00–17:00, blokken van
-  1/2/3 uur à € 125 per uur. Maandkalender met kleuren in wizard én
-  beheer: groen = hele dag vrij, geel = deels bezet met nog uren vrij, rood = volgeboekt, grijs = gesloten (ma–wo).
-- Fase 2 (backend/inlog/mails) staat als taak klaar met plan in
-  workspace/boekingenTON-v2-preview/fase2-plan.md; wacht op Tons
-  antwoorden en Bens keuzes.
+- Repo: `BBsSolutions-Hosting-FreemiumApps/boekton-de-vlerk-front-back-end`
+  (voorheen boekingenTON-v2). Live testversie: https://devlerk02.bbss.pro
+  (ook https://boekingen-ton-v2.pages.dev), Cloudflare Pages, noindex.
+- Product: rij- en vaartocht Nijmegen, do t/m zo 12:00–17:00, blokken
+  van 1 of 2 uur à € 125 per uur, max. 4 passagiers, vertrek
+  Spiegelwaal, Turennesingel, Nijmegen. Dagen/blokken/vertrek moet Ton
+  nog bevestigen (wijkt af van zijn eerdere "alleen 1 uur online").
+- Fase 1 klaar: wizard in 3 stappen, maandkalender met kleuren
+  (groen = hele dag vrij, geel = nog uren vrij, rood = vol,
+  grijs = gesloten ma–wo), "Mijn boeking" toont alleen de eigen
+  boeking (nummer + e-mail), beheer-demo gescheiden.
+- Fase 2a klaar: `_worker.js` met D1-database, server-validatie en
+  overlapcheck tegen database én agenda; boeken/opzoeken/annuleren
+  via de API. Testboeking VLK-R5C7WJ (vr 12 feb 2027 12:00) staat nog
+  actief; opruimen is nog open.
+- Fase 3-lezen bewezen op Bens testagenda "devlerk reserveren test"
+  (iCal-secret in Cloudflare). Fase 3-schrijven is ingebouwd maar
+  wacht op Bens Google service-account-secrets in Cloudflare
+  (`GOOGLE_SA_EMAIL`, `GOOGLE_SA_PRIVATE_KEY`, `GOOGLE_CALENDAR_ID`,
+  nooit in chat/repo); niet bevestigd dat ze erin staan.
+- Ronde 23 dec 2026 (op aanwijzing van Ben): boekingsnummers met datum en starttijd
+  (bijv. `2027-feb-21-15`, `-2` alleen bij herboeking na annuleren),
+  Google Maps-link op het adres in stap 3, 14 feb 2027 alleen
+  12:00–13:00 boekbaar (`blockedSlots` in frontend én Worker), en de
+  zin over contactgegevens voor maatwerk verwijderd.
 
-## Open vóór echte livegang (niet in deze demo opgelost)
+## Open vóór echte livegang
 
-1. **Backend + database** (bijv. Cloudflare Worker + D1): boekingen centraal
-   opslaan, capaciteit server-side afdwingen, prijzen server-side berekenen.
-   Zonder backend ziet Ton geen boekingen en is capaciteit per bezoeker apart.
-2. **Beheer achter inlog** (bijv. Cloudflare Access) en "Mijn boekingen"
-   alleen via inlog of boekingsnummer + e-mailadres.
-3. **Echte data bevestigen met Ton**: kloppen do t/m zo, 12:00–17:00 en
-   blokken van 1–3 uur à € 125/uur (wijkt af van zijn eerdere "alleen
-   1 uur online, langer maatwerk"), max. 4 passagiers, opstapplaats en
-   contactgegevens voor maatwerk.
-4. **Bevestigingsmail** naar klant en melding naar Ton bij nieuwe boeking.
-5. **Betaling of aanbetaling** als dat gewenst is, plus annuleringsvoorwaarden
-   en privacytekst op de pagina.
-6. Demo-boekingen (SEED) verwijderen en `CONFIG` vullen met echte datums.
+1. **Beheer achter inlog** (fase 2b, bijv. Cloudflare Access) met de
+   echte boekingenlijst; nu is Beheer nog een demo zonder inlog met
+   lokale demo-boekingen.
+2. **Automatische mails** (fase 2c): bevestiging naar klant, melding
+   naar Ton, annulering met verplichte reden.
+3. **Vragen/instellingen zelf beheren** (fase 2d) als Ton dat wil.
+4. **Echte data bevestigen met Ton**: dagen/tijden, blokken 1–2 uur,
+   max. 4 incl. kinderen/minimumleeftijd, vertrekpunt Spiegelwaal,
+   contactgegevens voor maatwerk, betalen/annuleren. Conceptbericht
+   aan Ton staat klaar, niet verstuurd.
+5. **Betaling of aanbetaling** als gewenst, plus
+   annuleringsvoorwaarden en privacytekst.
+6. Demo-boekingen (SEED) verwijderen vóór echte livegang.
 
 ## Werkwijze
 
 - Code: eerst auditronde (alleen rapport), fixronde pas na expliciete
   goedkeuring van Ben. Eén builder per ronde.
-- Commitberichten in het Nederlands. Niet deployen of klant benaderen
-  zonder expliciete toestemming.
+- Commitberichten in het Nederlands. Niet pushen, deployen of klant
+  benaderen zonder expliciete toestemming.

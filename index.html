@@ -118,6 +118,7 @@
   .summary h3 { font-size: 16px; font-weight: 900; color: var(--green); margin-bottom: 8px; }
   .summary .li { display: flex; align-items: center; gap: 7px; color: #334155; margin: 4px 0; }
   .summary .li svg { color: var(--green); flex-shrink: 0; }
+  .summary .li a { color: inherit; font-weight: 700; text-decoration: underline; text-underline-offset: 2px; }
   .summary hr { border: 0; border-top: 1px solid rgba(30,58,58,.18); margin: 9px 0; }
   .summary .tot { display: flex; justify-content: space-between; align-items: center; }
   .summary .tot b { color: var(--green); font-size: 14px; }
@@ -245,6 +246,9 @@ var CONFIG = {
   pricePerHour: 125,
   maxPassengers: 4,
   location: "Spiegelwaal, Turennesingel, Nijmegen",
+  locationUrl: "https://www.google.com/maps/search/?api=1&query=Spiegelwaal%2C+Turennesingel%2C+Nijmegen",
+  /* Op aanwijzing van Ben (23 dec 2026): 14 feb 2027 alleen 12:00-13:00 vrij. */
+  blockedSlots: [{ date: "2027-02-14", from: 13, to: 17 }],
   contactEmail: "",             /* TODO: Tons e-mailadres voor maatwerk */
   contactPhone: "",             /* TODO: Tons telefoonnummer voor maatwerk */
   storageKey: "devlerk_bookings_v5"
@@ -310,13 +314,14 @@ function endTime(time, hours) {
   var h = Math.floor(m / 60) % 24, mm = m % 60;
   return (h < 10 ? "0" : "") + h + ":" + (mm < 10 ? "0" : "") + mm;
 }
-function makeRef(existing) {
-  var c = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789", ref, tries = 0;
-  do {
-    ref = "VLK-";
-    for (var i = 0; i < 5; i++) ref += c[Math.floor(Math.random() * c.length)];
-    tries++;
-  } while (tries < 50 && existing.some(function (b) { return b.ref === ref; }));
+function makeRef(date, time, existing) {
+  /* Boekingsnummer met datum en starttijd, bijv. 2027-feb-21-15. */
+  var base = date.slice(0, 4) + "-" + MONTHS[Number(date.slice(5, 7)) - 1] + "-" +
+    date.slice(8, 10) + "-" + time.slice(0, 2);
+  var ref = base, n = 2;
+  while ((existing || []).some(function (b) { return b.ref === ref; })) {
+    ref = base + "-" + n; n++;
+  }
   return ref;
 }
 function isoOf(d) {
@@ -401,6 +406,10 @@ function slotTaken(date, time, hours) {
     return start < iv[1] * 60 && iv[0] * 60 < end;
   });
   if (agendaTaken) return true;
+  var blocked = (CONFIG.blockedSlots || []).some(function (b) {
+    return b.date === date && start < b.to * 60 && b.from * 60 < end;
+  });
+  if (blocked) return true;
   return S.bookings.some(function (b) {
     if (b.date !== date || b.status === "geannuleerd") return false;
     var bs = minutes(b.time), be = bs + b.hours * 60;
@@ -431,6 +440,8 @@ function dayInfo(iso) {
   var busy = S.bookings.filter(function (b) { return b.date === iso && b.status !== "geannuleerd"; })
     .map(function (b) { return [minutes(b.time) / 60, minutes(b.time) / 60 + b.hours]; })
     .concat(agendaIntervals(iso))
+    .concat((CONFIG.blockedSlots || []).filter(function (b) { return b.date === iso; })
+      .map(function (b) { return [b.from, b.to]; }))
     .sort(function (a, b) { return a[0] - b[0]; });
   var free = 0, cursor = CONFIG.windowStart, largest = 0;
   busy.forEach(function (iv) {
@@ -495,8 +506,7 @@ function renderMaatwerk() {
   return '<section class="maatwerk"><h3>Andere dag, plaats of langer varen?</h3>' +
     "<p>Dat kan als maatwerk. Buiten donderdag t/m zondag 12:00–17:00, een andere opstapplaats of een speciale gelegenheid " +
     "spreken we persoonlijk af via mail of telefoon — daar hoort geen vaste prijs of vast tijdslot bij.</p>" +
-    (actions ? '<div class="actions">' + actions + "</div>"
-             : '<p class="hint">Contactgegevens voor maatwerk worden hier toegevoegd zodra Ton ze bevestigt.</p>') +
+    (actions ? '<div class="actions">' + actions + "</div>" : "") +
     "</section>";
 }
 
@@ -641,7 +651,9 @@ function fieldHTML(id, label, type, field, value, ph, autocomplete, required) {
 function renderSummary() {
   var html = '<aside class="summary" aria-label="Samenvatting van je boeking"><h3>' + esc(CONFIG.productName) + "</h3>";
   html += '<div class="li">' + ico("calendar") + " " + fmtDate(S.date) + " · " + S.time + " – " + endTime(S.time, S.hours) + " (" + S.hours + " uur)</div>";
-  html += '<div class="li">' + ico("pin") + " " + esc(CONFIG.location) + "</div>";
+  html += '<div class="li">' + ico("pin") + ' <a href="' + esc(CONFIG.locationUrl) +
+    '" target="_blank" rel="noopener noreferrer" aria-label="Open ' + esc(CONFIG.location) +
+    ' in Google Maps">' + esc(CONFIG.location) + "</a></div>";
   html += '<div class="li">' + ico("users") + " " + esc(groupLabel({ adults: S.adults, children: S.children, ages: S.ages.slice(0, S.children) })) + "</div>";
   html += "<hr><div>" + S.hours + " uur × " + euro(CONFIG.pricePerHour) + " per uur, ongeacht het aantal passagiers.</div>";
   html += '<div class="tot"><b>Totaal</b><span>' + euro(S.hours * CONFIG.pricePerHour) + "</span></div></aside>";
@@ -672,7 +684,7 @@ function renderLookup() {
   html += '<div class="card lookup"><p class="muted" style="margin-bottom:14px">Vul je boekingsnummer en het e-mailadres van de boeking in. ' +
     "Je ziet alleen je eigen boeking — nooit die van anderen.</p>";
   html += '<div class="fgrid">' +
-    '<div class="field"><label for="lk-ref">Boekingsnummer</label><input id="lk-ref" type="text" data-field="lookup.ref" value="' + esc(L.ref) + '" placeholder="VLK-XXXXX" autocomplete="off"></div>' +
+    '<div class="field"><label for="lk-ref">Boekingsnummer</label><input id="lk-ref" type="text" data-field="lookup.ref" value="' + esc(L.ref) + '" placeholder="2027-feb-21-15" autocomplete="off"></div>' +
     '<div class="field"><label for="lk-email">E-mailadres</label><input id="lk-email" type="email" data-field="lookup.email" value="' + esc(L.email) + '" placeholder="jij@voorbeeld.nl" autocomplete="email"></div>' +
     "</div>";
   html += '<button type="button" class="btn btn-primary" data-act="lookup">Toon mijn boeking</button>';
@@ -836,11 +848,11 @@ document.addEventListener("click", function (e) {
     S.form = { name: "", email: "", phone: "", remarks: "" };
   }
   else if (act === "lookup") {
-    var ref = S.lookup.ref.trim().toUpperCase(), email = S.lookup.email.trim().toLowerCase();
+    var ref = S.lookup.ref.trim(), email = S.lookup.email.trim().toLowerCase();
     var demo = S.bookings.find(function (b) {
-      return b.ref.toUpperCase() === ref && b.email.toLowerCase() === email;
+      return b.ref.toLowerCase() === ref.toLowerCase() && b.email.toLowerCase() === email;
     });
-    if (demo && ref.indexOf("VLK-DEMO") === 0) {
+    if (demo && ref.toUpperCase().indexOf("VLK-DEMO") === 0) {
       S.lookup.searched = true;
       S.lookup.result = demo;
       S.lookup.err = "";

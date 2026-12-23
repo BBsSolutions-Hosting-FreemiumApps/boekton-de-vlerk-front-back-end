@@ -18,6 +18,8 @@ const CONFIG = {
   pricePerHourCents: 12500,
   maxPassengers: 4,
   timezone: "Europe/Amsterdam",
+  // Op aanwijzing van Ben (23 dec 2026): 14 feb 2027 alleen 12:00-13:00 vrij.
+  blockedSlots: [{ date: "2027-02-14", from: 13, to: 17 }],
 };
 
 function unfold(ics) {
@@ -152,8 +154,12 @@ async function dbBusy(env) {
 async function availability(env) {
   try {
     const [agenda, db] = await Promise.all([agendaBusy(env), dbBusy(env)]);
+    const blocked = CONFIG.blockedSlots.map((b) => ({
+      start: localToUtc(b.date, b.from).toISOString(),
+      end: localToUtc(b.date, b.to).toISOString(),
+    }));
     const seen = new Set();
-    const busy = [...agenda, ...db].filter((iv) => {
+    const busy = [...agenda, ...db, ...blocked].filter((iv) => {
       const k = iv.start + "/" + iv.end;
       if (seen.has(k)) return false;
       seen.add(k);
@@ -247,13 +253,24 @@ async function deleteAgendaEvent(env, eventId) {
 
 /* --- Boekingen --- */
 
-function newRef() {
-  const chars = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
-  let ref = "VLK-";
-  const buf = new Uint8Array(6);
-  crypto.getRandomValues(buf);
-  for (const n of buf) ref += chars[n % chars.length];
-  return ref;
+const MONTHS = ["jan", "feb", "mrt", "apr", "mei", "jun", "jul", "aug", "sep", "okt", "nov", "dec"];
+
+/* Boekingsnummer met datum en starttijd, bijv. 2027-feb-21-15. */
+export function newRef(date, time) {
+  return date.slice(0, 4) + "-" + MONTHS[Number(date.slice(5, 7)) - 1] + "-" +
+    date.slice(8, 10) + "-" + time.slice(0, 2);
+}
+
+/* Zelfde uur na annuleren opnieuw geboekt: -2, -3, ... achter het nummer. */
+async function uniqueRef(env, base) {
+  const { results } = await env.DB.prepare(
+    "SELECT ref FROM bookings WHERE ref = ? OR ref LIKE ?"
+  ).bind(base, base + "-%").all();
+  const taken = new Set(results.map((r) => r.ref.toLowerCase()));
+  if (!taken.has(base.toLowerCase())) return base;
+  let n = 2;
+  while (taken.has((base + "-" + n).toLowerCase())) n++;
+  return base + "-" + n;
 }
 
 async function createBooking(request, env) {
@@ -282,16 +299,27 @@ async function createBooking(request, env) {
     return json({ ok: false, error: "Agenda controleren mislukt, probeer het zo opnieuw." }, 502);
   }
 
-  const ref = newRef();
-  await env.DB.prepare(
-    `INSERT INTO bookings (ref, date, time, hours, adults, children, ages, price_cents,
-       name, email, phone, remarks, status, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'nieuw', ?)`
-  ).bind(
-    ref, value.date, value.time, value.hours, value.adults, value.children,
-    JSON.stringify(value.ages), value.priceCents, value.name, value.email,
-    value.phone, value.remarks, new Date().toISOString()
-  ).run();
+  const blockedTaken = CONFIG.blockedSlots.some((b) =>
+    b.date === value.date && overlaps(startH, startH + value.hours, b.from, b.to));
+  if (blockedTaken) return json({ ok: false, error: "Dit tijdvak is niet beschikbaar. Kies een andere tijd." }, 409);
+
+  const ref = await uniqueRef(env, newRef(value.date, value.time));
+  try {
+    await env.DB.prepare(
+      `INSERT INTO bookings (ref, date, time, hours, adults, children, ages, price_cents,
+         name, email, phone, remarks, status, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'nieuw', ?)`
+    ).bind(
+      ref, value.date, value.time, value.hours, value.adults, value.children,
+      JSON.stringify(value.ages), value.priceCents, value.name, value.email,
+      value.phone, value.remarks, new Date().toISOString()
+    ).run();
+  } catch (e) {
+    if (/unique|constraint/i.test(String(e && e.message))) {
+      return json({ ok: false, error: "Dit tijdvak is net geboekt. Kies een andere tijd." }, 409);
+    }
+    throw e;
+  }
 
   let agendaStatus = "niet-gekoppeld";
   if (googleConfigured(env)) {
@@ -316,8 +344,8 @@ async function createBooking(request, env) {
 }
 
 async function findOwnBooking(env, ref, email) {
-  return env.DB.prepare("SELECT * FROM bookings WHERE ref = ? AND email = ?")
-    .bind(String(ref || "").trim().toUpperCase(), String(email || "").trim().toLowerCase())
+  return env.DB.prepare("SELECT * FROM bookings WHERE ref = ? COLLATE NOCASE AND email = ?")
+    .bind(String(ref || "").trim(), String(email || "").trim().toLowerCase())
     .first();
 }
 

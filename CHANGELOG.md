@@ -115,3 +115,18 @@ echte datums/tijden en contactgegevens van Ton.
 - Op Bens verzoek alleen nog blokken van 1 en 2 uur boekbaar
   (€ 125 / € 250), in frontend én server-validatie. Bestaande
   langere demo-/agenda-events blijven gewoon bezet tonen.
+
+## 23 december 2026 — Boekingsnummer, Maps-link, 14 februari
+
+- Boekingsnummers bevatten nu datum en starttijd, bijv. `2027-feb-21-15`
+  voor 21 februari 2027 om 15:00 (frontend en Worker). Alleen als
+  hetzelfde uur na annuleren opnieuw wordt geboekt komt er `-2`, `-3`,
+  enz. achter. Opzoeken via "Mijn boeking" is hoofdletterongevoelig;
+  bestaande nummers (zoals de testboeking) blijven werken.
+- In de samenvatting van stap 3 van het boekingsformulier is het adres
+  Spiegelwaal, Turennesingel, Nijmegen nu een Google Maps-link.
+- 14 februari 2027: alleen 12:00–13:00 is nog boekbaar; 13:00–17:00 is
+  geblokkeerd in kalender, starttijden, beschikbaarheids-API en
+  server-validatie (`blockedSlots` in beide CONFIG-blokken).
+- De zin "Contactgegevens voor maatwerk worden hier toegevoegd zodra
+  Ton ze bevestigt." is verwijderd; het maatwerkblok zelf blijft staan.
