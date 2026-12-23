@@ -130,3 +130,4 @@ echte datums/tijden en contactgegevens van Ton.
   server-validatie (`blockedSlots` in beide CONFIG-blokken).
 - De zin "Contactgegevens voor maatwerk worden hier toegevoegd zodra
   Ton ze bevestigt." is verwijderd; het maatwerkblok zelf blijft staan.
+- Footer: testversie-tekst verwijderd; klein "Gemaakt door BBsS.pro" toegevoegd (link naar https://bbss.pro).

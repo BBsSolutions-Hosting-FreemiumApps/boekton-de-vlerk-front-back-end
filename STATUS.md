@@ -27,8 +27,9 @@ Overdrachtspunt tussen sessies. Werk dit bestand bij na elke ronde.
 - Ronde 23 dec 2026 (op aanwijzing van Ben): boekingsnummers met datum en starttijd
   (bijv. `2027-feb-21-15`, `-2` alleen bij herboeking na annuleren),
   Google Maps-link op het adres in stap 3, 14 feb 2027 alleen
-  12:00–13:00 boekbaar (`blockedSlots` in frontend én Worker), en de
-  zin over contactgegevens voor maatwerk verwijderd.
+  12:00–13:00 boekbaar (`blockedSlots` in frontend én Worker), de
+  zin over contactgegevens voor maatwerk verwijderd, en in de footer
+  de testversie-tekst vervangen door klein "Gemaakt door BBsS.pro".
 
 ## Open vóór echte livegang
 
