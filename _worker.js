@@ -383,18 +383,46 @@ async function cancelBooking(request, env) {
   return json({ ok: true, booking: publicBooking(updated) });
 }
 
+/* Frontend en backend staan op eigen subdomeinen en boeken via deze API. */
+const CORS_ORIGINS = [
+  "https://frontend-de-vlerk.bbss.pro",
+  "https://backend-de-vlerk.bbss.pro",
+  "https://frontend-de-vlerk.pages.dev",
+  "https://backend-de-vlerk.pages.dev",
+];
+
+function corsHeaders(request) {
+  const origin = request.headers.get("Origin") || "";
+  if (!CORS_ORIGINS.includes(origin)) return {};
+  return {
+    "Access-Control-Allow-Origin": origin,
+    "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+    "Access-Control-Allow-Headers": "Content-Type",
+    "Access-Control-Max-Age": "86400",
+    Vary: "Origin",
+  };
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
-    try {
-      if (url.pathname === "/api/availability" && request.method === "GET") return await availability(env);
-      if (url.pathname === "/api/bookings" && request.method === "POST") return await createBooking(request, env);
-      if (url.pathname === "/api/bookings/lookup" && request.method === "POST") return await lookupBooking(request, env);
-      if (url.pathname === "/api/bookings/cancel" && request.method === "POST") return await cancelBooking(request, env);
-      if (url.pathname.startsWith("/api/")) return json({ ok: false, error: "Onbekend API-pad" }, 404);
-    } catch (e) {
-      return json({ ok: false, error: "Er ging iets mis, probeer het opnieuw." }, 500);
+    if (!url.pathname.startsWith("/api/")) return env.ASSETS.fetch(request);
+    const cors = corsHeaders(request);
+    if (request.method === "OPTIONS") {
+      return new Response(null, { status: 204, headers: cors });
     }
-    return env.ASSETS.fetch(request);
+    let response;
+    try {
+      if (url.pathname === "/api/availability" && request.method === "GET") response = await availability(env);
+      else if (url.pathname === "/api/bookings" && request.method === "POST") response = await createBooking(request, env);
+      else if (url.pathname === "/api/bookings/lookup" && request.method === "POST") response = await lookupBooking(request, env);
+      else if (url.pathname === "/api/bookings/cancel" && request.method === "POST") response = await cancelBooking(request, env);
+      else response = json({ ok: false, error: "Onbekend API-pad" }, 404);
+    } catch (e) {
+      response = json({ ok: false, error: "Er ging iets mis, probeer het opnieuw." }, 500);
+    }
+    const headers = new Headers(response.headers);
+    for (const [k, v] of Object.entries(cors)) headers.set(k, v);
+    return new Response(response.body, { status: response.status, headers });
   },
 };

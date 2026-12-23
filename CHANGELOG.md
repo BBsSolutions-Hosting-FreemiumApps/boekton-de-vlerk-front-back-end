@@ -131,3 +131,7 @@ echte datums/tijden en contactgegevens van Ton.
 - De zin "Contactgegevens voor maatwerk worden hier toegevoegd zodra
   Ton ze bevestigt." is verwijderd; het maatwerkblok zelf blijft staan.
 - Footer: testversie-tekst verwijderd; klein "Gemaakt door BBsS.pro" toegevoegd (link naar https://bbss.pro).
+- Splitsing frontend/backend (23 dec 2026): frontend-de-vlerk.bbss.pro
+  (alleen Boeken + Mijn boeking) en backend-de-vlerk.bbss.pro (alleen
+  beheer-demo) staan in aparte repo's; deze Worker blijft de API
+  (database + agenda) en staat CORS toe voor beide subdomeinen.
